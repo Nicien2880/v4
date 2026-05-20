@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="ru">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>История изменений</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+<header class="topbar"><div><h1>История изменений</h1><p>Последние действия в реестре лицензий</p></div><nav><a href="/">Реестр</a></nav></header>
+<main class="container"><section class="panel wide"><table><thead><tr><th>Дата</th><th>ID лицензии</th><th>Действие</th><th>Поле</th><th>Было</th><th>Стало</th><th>Кто</th></tr></thead><tbody>
+{% for h in history %}<tr><td>{{ h.created_at }}</td><td>{% if h.license_id %}<a href="/licenses/{{ h.license_id }}">{{ h.license_id }}</a>{% else %}-{% endif %}</td><td>{{ h.action }}</td><td>{{ h.field_name or '-' }}</td><td>{{ h.old_value or '-' }}</td><td>{{ h.new_value or '-' }}</td><td>{{ h.actor }}</td></tr>{% else %}<tr><td colspan="7" class="empty">Пока нет событий</td></tr>{% endfor %}
+</tbody></table></section></main>
+</body></html>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ app_name }}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Веб-реестр лицензий</h1>
+      <p>Контроль сроков, импорт/экспорт Excel, фильтры и API для мониторинга</p>
+    </div>
+    <nav>
+      <a href="/">Реестр</a>
+      <a href="/history">История</a>
+      <a href="/api/monitoring/summary">API summary</a>
+      <a href="/metrics">Metrics</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="stats-grid">
+      <div class="stat"><span>Всего</span><strong>{{ stats.total }}</strong></div>
+      <div class="stat warning"><span>≤ 60 дней</span><strong>{{ stats.expiring_60 }}</strong></div>
+      <div class="stat critical"><span>≤ 30 дней</span><strong>{{ stats.expiring_30 }}</strong></div>
+      <div class="stat expired"><span>Просрочено</span><strong>{{ stats.expired }}</strong></div>
+      <div class="stat auto"><span>Авто/API</span><strong>{{ stats.auto }}</strong></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <h2>Фильтры</h2>
+        <a class="button secondary" href="/">Сбросить</a>
+      </div>
+      <form method="get" action="/" class="filters">
+        <input type="search" name="q" placeholder="Поиск: продукт, сервер, договор, комментарий" value="{{ selected.q }}">
+        <select name="status">
+          <option value="">Все статусы</option>
+          {% for s in filters.statuses %}<option value="{{ s }}" {% if selected.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <select name="owner">
+          <option value="">Все ответственные</option>
+          {% for o in filters.owners %}<option value="{{ o }}" {% if selected.owner == o %}selected{% endif %}>{{ o }}</option>{% endfor %}
+        </select>
+        <select name="category">
+          <option value="">Все категории</option>
+          {% for c in filters.categories %}<option value="{{ c }}" {% if selected.category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+        <select name="source">
+          <option value="">Все источники</option>
+          {% for s in filters.sources %}<option value="{{ s }}" {% if selected.source == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+        <button type="submit">Применить</button>
+      </form>
+    </section>
+
+    <section class="grid-2">
+      <div class="panel">
+        <div class="panel-title"><h2>Добавить лицензию</h2></div>
+        <form method="post" action="/licenses" class="form-grid">
+          <input required name="product_name" placeholder="Продукт *">
+          <input name="license_type" placeholder="Тип" value="subscription">
+          <select name="category">{% for c in categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+          <input name="target_system" placeholder="Система / сервер">
+          <input name="owner_name" placeholder="Ответственный">
+          <input name="vendor_name" placeholder="Поставщик">
+          <label>Начало <input type="date" name="start_date"></label>
+          <label>Окончание * <input required type="date" name="end_date"></label>
+          <input type="number" name="warning_days" value="60" min="1" placeholder="Предупреждать за дней">
+          <input name="contract_number" placeholder="Договор / номер">
+          <input name="document_url" placeholder="Ссылка на документ">
+          <input name="cost" placeholder="Стоимость">
+          <input name="currency" value="RUB" placeholder="Валюта">
+          <select name="source">{% for s in sources %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+          <label class="checkbox"><input type="checkbox" name="auto_renew" value="true"> Автопродление</label>
+          <textarea name="comment" placeholder="Комментарий"></textarea>
+          <button type="submit">Добавить</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title"><h2>Excel</h2></div>
+        <p class="muted">Экспорт отдаёт текущий реестр в .xlsx. Импорт добавляет строки из Excel, не удаляя существующие.</p>
+        <div class="excel-actions">
+          <a class="button" href="/export.xlsx">Выгрузить Excel</a>
+          <form method="post" action="/import.xlsx" enctype="multipart/form-data">
+            <input type="file" name="file" accept=".xlsx,.xlsm" required>
+            <button type="submit">Загрузить Excel</button>
+          </form>
+        </div>
+        <div class="hint">
+          <b>Заготовка под уведомления:</b> API <code>/api/monitoring/summary</code> уже отдаёт проблемные лицензии. Его можно дёргать cron-скриптом и слать в Telegram/email.
+        </div>
+      </div>
+    </section>
+
+    <section class="panel wide">
+      <div class="panel-title"><h2>Список лицензий</h2><span class="muted">Найдено: {{ items|length }}</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Продукт</th><th>Категория</th><th>Объект</th><th>Ответственный</th><th>Поставщик</th><th>Окончание</th><th>Осталось</th><th>Источник</th><th>Статус</th><th>Действия</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in items %}
+            {% set days = item.days_left(today) %}
+            <tr class="row-{{ item.status }}">
+              <td><a class="link" href="/licenses/{{ item.id }}">{{ item.product_name }}</a><br><small>{{ item.license_type }}</small></td>
+              <td><span class="tag">{{ item.category }}</span></td>
+              <td>{{ item.target_system }}</td>
+              <td>{{ item.owner_name }}</td>
+              <td>{{ item.vendor_name }}</td>
+              <td>{{ item.end_date }}</td>
+              <td><strong>{{ days }}</strong></td>
+              <td><span class="tag source">{{ item.source }}</span></td>
+              <td><span class="badge {{ item.status }}">{{ item.status }}</span></td>
+              <td>
+                <a class="button tiny" href="/licenses/{{ item.id }}">Открыть</a>
+                <form method="post" action="/licenses/{{ item.id }}/delete" onsubmit="return confirm('Удалить запись?')" class="inline"><button class="danger tiny" type="submit">Удалить</button></form>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="10" class="empty">Записей нет</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
